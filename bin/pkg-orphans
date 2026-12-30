@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+#
+# pkg-orphans — list orphaned packages (installed as dependencies that nothing
+# requires anymore) and remove the selected ones.
+# Based on Omarchy's omarchy-update-orphan-pkgs, adapted from gum to fzf.
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1  → print the command instead of running it (safe testing).
+
+mapfile -t orphans < <(pacman -Qtdq 2>/dev/null)
+
+if (( ${#orphans[@]} == 0 )); then
+  echo 'No orphaned packages — nothing to clean up.'
+  exit 0
+fi
+
+fzf_args=(
+  --multi
+  --header=$'alt-a: select all | type to filter | enter: remove selected | tab: multi-select | esc: quit'
+  --bind 'alt-a:select-all'
+  --preview 'pacman -Qi {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:red,marker:red'
+)
+
+sel=$(printf '%s\n' "${orphans[@]}" | fzf "${fzf_args[@]}")
+
+if [[ -n $sel ]]; then
+  if [[ ${PKG_MENU_NOOP:-0} == 1 ]]; then
+    echo "DRYRUN: sudo pacman -Rns --noconfirm $(echo "$sel" | tr '\n' ' ')"
+    exit 0
+  fi
+
+  # Safety confirmation
+  printf 'About to remove: %s\n' "$(echo "$sel" | tr '\n' ' ')"
+  printf 'Proceed? [y/N] '
+  read -r ans
+  if [[ ! $ans =~ ^[yY]([eE][sS])?$ ]]; then
+    echo 'Aborted.'
+    exit 0
+  fi
+
+  # Prompt for the sudo password once and keep the credential alive
+  # (inlined version of Omarchy's omarchy-sudo-keepalive).
+  sudo -v
+  while true; do sudo -n true; sleep 60; done 2>/dev/null &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill $SUDO_KEEPALIVE_PID 2>/dev/null' EXIT
+
+  echo "$sel" | tr '\n' ' ' | xargs sudo pacman -Rns --noconfirm
+  code=$?
+
+  echo
+  if (( code == 0 )); then
+    printf '\033[32m● Done!\033[0m\n'
+  else
+    printf '\033[31m● Failed (exit %d)\033[0m\n' "$code"
+  fi
+  printf 'Press any key to close... '
+  read -rsn1 _ </dev/tty 2>/dev/null || true
+  echo
+fi

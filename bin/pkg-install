@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+#
+# pkg-install — fuzzy-finder TUI for picking packages from the official
+# Arch repositories to install (multi-select + live package-info preview).
+#
+# DIY replica of Omarchy's omarchy-pkg-install (https://github.com/omacom/omarchy).
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1  → print the command instead of running it (safe testing).
+
+fzf_args=(
+  --multi
+  --header=$'type to filter | enter: install selected | tab: multi-select | esc: quit'
+  --preview 'pacman -Sii {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:green,marker:green'
+)
+
+pkg_names=$(pacman -Slq | fzf "${fzf_args[@]}")
+
+if [[ -n $pkg_names ]]; then
+  if [[ ${PKG_MENU_NOOP:-0} == 1 ]]; then
+    echo "DRYRUN: sudo pacman -S --noconfirm $(echo "$pkg_names" | tr '\n' ' ')"
+    exit 0
+  fi
+
+  # Prompt for the sudo password once and keep the credential alive in the
+  # background (inlined version of Omarchy's omarchy-sudo-keepalive).
+  sudo -v
+  while true; do sudo -n true; sleep 60; done 2>/dev/null &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill $SUDO_KEEPALIVE_PID 2>/dev/null' EXIT
+
+  # Convert newline-separated selections to space-separated for pacman
+  echo "$pkg_names" | tr '\n' ' ' | xargs sudo pacman -S --noconfirm
+  code=$?
+
+  echo
+  if (( code == 0 )); then
+    printf '\033[32m● Done!\033[0m\n'
+  else
+    printf '\033[31m● Failed (exit %d)\033[0m\n' "$code"
+  fi
+  printf 'Press any key to close... '
+  read -rsn1 _ </dev/tty 2>/dev/null || true
+  echo
+fi

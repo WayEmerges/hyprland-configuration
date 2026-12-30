@@ -1,0 +1,66 @@
+// ~/.config/fastfetch/config.jsonc
+// Clean sectioned layout: Arch logo left, three bordered sections right.
+// Palette: #df4d34 (Hardware/vermilion)  #cc7c3f (Software/ember)  #8f242c (Uptime/crimson)
+// The ~/.local/bin/fastfetch wrapper adds a random logo accent color per run.
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "logo": {
+        "source": "arch"
+    },
+    "modules": [
+        // ── Hardware ──────────────────────────────────────────────
+        {
+            "type": "custom",
+            "format": "╭─── Hardware ─────────────────────",
+            "outputColor": "#df4d34"
+        },
+        { "type": "host",   "key": "│ ├ {icon} PC",     "keyWidth": 14, "keyColor": "#df4d34" },
+        { "type": "cpu",    "key": "│ ├ {icon} CPU",    "keyWidth": 14, "keyColor": "#df4d34" },
+        { "type": "gpu",    "key": "│ ├ {icon} GPU",    "keyWidth": 14, "keyColor": "#df4d34" },
+        { "type": "memory", "key": "│ ├ {icon} Memory", "keyWidth": 14, "keyColor": "#df4d34" },
+        {
+            "type": "disk",
+            "key": "│ └ {icon} Disk",
+            "keyWidth": 14,
+            "keyColor": "#df4d34",
+            "folders": "/",
+            "format": "{size-used} / {size-total} ({size-percentage}) - {filesystem}"
+        },
+        "break",
+        // ── Software ──────────────────────────────────────────────
+        {
+            "type": "custom",
+            "format": "╭─── Software ─────────────────────",
+            "outputColor": "#cc7c3f"
+        },
+        { "type": "os",       "key": "│ ├ {icon} OS",       "keyWidth": 14, "keyColor": "#cc7c3f" },
+        { "type": "kernel",   "key": "│ ├ {icon} Kernel",   "keyWidth": 14, "keyColor": "#cc7c3f" },
+        { "type": "wm",       "key": "│ ├ {icon} WM",       "keyWidth": 14, "keyColor": "#cc7c3f" },
+        { "type": "packages", "key": "│ ├ {icon} Packages", "keyWidth": 14, "keyColor": "#cc7c3f" },
+        { "type": "shell",    "key": "│ ├ {icon} Shell",    "keyWidth": 14, "keyColor": "#cc7c3f" },
+        { "type": "terminal", "key": "│ └ {icon} Terminal", "keyWidth": 14, "keyColor": "#cc7c3f" },
+        "break",
+        // ── Uptime / Age / DT ─────────────────────────────────────
+        {
+            "type": "custom",
+            "format": "╭─── Uptime / Age / DT ────────────",
+            "outputColor": "#8f242c"
+        },
+        {
+            "type": "disk",
+            "key": "│ ├ {icon} OS Age",
+            "keyWidth": 14,
+            "keyColor": "#8f242c",
+            "folders": "/",
+            "format": "{create-time:10} [{days} days]"
+        },
+        { "type": "uptime",   "key": "│ ├ {icon} Uptime",   "keyWidth": 14, "keyColor": "#8f242c" },
+        { "type": "datetime", "key": "│ └ {icon} DateTime", "keyWidth": 14, "keyColor": "#8f242c" },
+        "break",
+        // ── Palette dots ──────────────────────────────────────────
+        {
+            "type": "custom",
+            "format": "\u001b[38;2;143;36;44m●\u001b[0m  \u001b[38;2;223;77;52m●\u001b[0m  \u001b[38;2;204;124;63m●\u001b[0m"
+        }
+    ]
+}

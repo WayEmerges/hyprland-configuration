@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+#
+# pkg-update — refresh the sync databases, list upgradable packages, and
+# install the ones you select. Omarchy's own update flow is a non-interactive
+# full `pacman -Syu`; this is a picker variant so you choose what to upgrade.
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1  → skip the DB refresh + sudo, print instead of running.
+
+if [[ ${PKG_MENU_NOOP:-0} != 1 ]]; then
+  # Prompt for the sudo password once and keep the credential alive
+  # (inlined version of Omarchy's omarchy-sudo-keepalive).
+  sudo -v
+  while true; do sudo -n true; sleep 60; done 2>/dev/null &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill $SUDO_KEEPALIVE_PID 2>/dev/null' EXIT
+
+  # Refresh sync DBs so checkupdates reports against the current repo state
+  sudo pacman -Sy
+fi
+
+# checkupdates lines look like:  repo name oldversion -> newversion
+updates=$(checkupdates 2>/dev/null || true)
+
+if [[ -z $updates ]]; then
+  echo 'System is up to date — no updates available in the configured repositories.'
+  echo "Note: AUR packages are not covered here. For a full system+AUR update run: yay"
+  exit 0
+fi
+
+fzf_args=(
+  --multi
+  --header=$'type to filter | enter: upgrade selected | tab: multi-select | esc: quit\nnote: selective upgrades can leave the system partially upgraded — for a full update use "yay"'
+  --preview 'pacman -Sii {2}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:green,marker:green'
+)
+
+# Field 2 of each checkupdates line is the package name (field 1 = repo)
+sel=$(echo "$updates" | fzf "${fzf_args[@]}")
+
+if [[ -n $sel ]]; then
+  names=$(echo "$sel" | awk '{print $2}')
+
+  if [[ ${PKG_MENU_NOOP:-0} == 1 ]]; then
+    echo "DRYRUN: sudo pacman -S --needed --noconfirm $(echo "$names" | tr '\n' ' ')"
+    exit 0
+  fi
+
+  echo "$names" | tr '\n' ' ' | xargs sudo pacman -S --needed --noconfirm
+  code=$?
+
+  echo
+  if (( code == 0 )); then
+    printf '\033[32m● Done!\033[0m\n'
+  else
+    printf '\033[31m● Failed (exit %d)\033[0m\n' "$code"
+  fi
+  printf 'Press any key to close... '
+  read -rsn1 _ </dev/tty 2>/dev/null || true
+  echo
+fi

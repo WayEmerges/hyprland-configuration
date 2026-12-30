@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#
+# pkg-aur — fuzzy-finder TUI for picking packages from the AUR to install
+# (multi-select + info preview; alt-b toggles a PKGBUILD preview).
+#
+# DIY replica of Omarchy's omarchy-pkg-aur-install (https://github.com/omacom/omarchy).
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1  → print the command instead of running it (safe testing).
+
+fzf_args=(
+  --multi
+  --header=$'type to filter | enter: install selected | tab: multi-select | alt-b: PKGBUILD | esc: quit'
+  --preview 'yay -Siia {1}'
+  --preview-label='alt-p: toggle description, alt-b/B: toggle PKGBUILD, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --bind 'alt-b:change-preview:yay -Gpa {1} | tail -n +5'
+  --bind 'alt-B:change-preview:yay -Siia {1}'
+  --color 'pointer:green,marker:green'
+)
+
+pkg_names=$(yay -Slqa | fzf "${fzf_args[@]}")
+
+if [[ -n $pkg_names ]]; then
+  if [[ ${PKG_MENU_NOOP:-0} == 1 ]]; then
+    echo "DRYRUN: yay -S --noconfirm $(echo "$pkg_names" | sed 's/^/aur\//' | tr '\n' ' ')"
+    exit 0
+  fi
+
+  # Prompt for the sudo password once and keep the credential alive
+  # (inlined version of Omarchy's omarchy-sudo-keepalive).
+  sudo -v
+  while true; do sudo -n true; sleep 60; done 2>/dev/null &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill $SUDO_KEEPALIVE_PID 2>/dev/null' EXIT
+
+  # Add the aur/ prefix to each selection, convert to space-separated, install via yay
+  echo "$pkg_names" | sed 's/^/aur\//' | tr '\n' ' ' | xargs yay -S --noconfirm
+  code=$?
+
+  echo
+  if (( code == 0 )); then
+    printf '\033[32m● Done!\033[0m\n'
+  else
+    printf '\033[31m● Failed (exit %d)\033[0m\n' "$code"
+  fi
+  printf 'Press any key to close... '
+  read -rsn1 _ </dev/tty 2>/dev/null || true
+  echo
+fi

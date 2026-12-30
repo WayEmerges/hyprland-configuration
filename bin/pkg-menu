@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# pkg-menu — the dispatcher: an Omarchy-menu-style list that launches the
+# pkg-* pickers (install / AUR / remove / update / orphans). Like Omarchy's
+# menu, it stays open in a loop after each action finishes.
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1 is inherited by all pickers (nothing gets executed).
+
+# Resolve sibling scripts relative to this file so it works regardless of PATH.
+dir="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+entries=(
+  "Install packages (official repositories)"
+  "Install from AUR"
+  "Remove installed packages"
+  "Check for updates (repositories)"
+  "Full system update (pacman + AUR, via yay)"
+  "Remove orphaned packages"
+)
+
+while true; do
+  choice=$(printf '%s\n' "${entries[@]}" | fzf \
+    --height=40% --reverse --border \
+    --prompt='pkg-menu> ' \
+    --header='enter: run selected | esc: quit' \
+    --color 'pointer:green') || break
+
+  case "$choice" in
+    "Install packages (official repositories)")  "$dir/pkg-install" ;;
+    "Install from AUR")                          "$dir/pkg-aur" ;;
+    "Remove installed packages")                 "$dir/pkg-remove" ;;
+    "Check for updates (repositories)")          "$dir/pkg-update" ;;
+    "Full system update (pacman + AUR, via yay)") yay ;;
+    "Remove orphaned packages")                  "$dir/pkg-orphans" ;;
+  esac
+done

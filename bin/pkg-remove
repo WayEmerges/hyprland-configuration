@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+#
+# pkg-remove — fuzzy-finder TUI for picking installed packages to remove
+# (explicitly-installed packages only, multi-select, red = destructive).
+#
+# DIY replica of Omarchy's omarchy-pkg-remove (https://github.com/omacom/omarchy)
+# with one deliberate addition: a y/N confirmation before removal
+# (Omarchy removes immediately after the fzf selection).
+# Full documentation: ~/.config/pkg-menu/README.md
+#
+# Env: PKG_MENU_NOOP=1  → print the command instead of running it (safe testing).
+
+fzf_args=(
+  --multi
+  --header=$'type to filter | enter: remove selected | tab: multi-select | esc: quit'
+  --preview 'yay -Qi {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:red,marker:red'
+)
+
+pkg_names=$(yay -Qqe | fzf "${fzf_args[@]}")
+
+if [[ -n $pkg_names ]]; then
+  if [[ ${PKG_MENU_NOOP:-0} == 1 ]]; then
+    echo "DRYRUN: sudo pacman -Rns --noconfirm $(echo "$pkg_names" | tr '\n' ' ')"
+    exit 0
+  fi
+
+  # Safety confirmation (deviation from Omarchy, on purpose)
+  printf 'About to remove: %s\n' "$(echo "$pkg_names" | tr '\n' ' ')"
+  printf 'Proceed? [y/N] '
+  read -r ans
+  if [[ ! $ans =~ ^[yY]([eE][sS])?$ ]]; then
+    echo 'Aborted.'
+    exit 0
+  fi
+
+  # Prompt for the sudo password once and keep the credential alive
+  # (inlined version of Omarchy's omarchy-sudo-keepalive).
+  sudo -v
+  while true; do sudo -n true; sleep 60; done 2>/dev/null &
+  SUDO_KEEPALIVE_PID=$!
+  trap 'kill $SUDO_KEEPALIVE_PID 2>/dev/null' EXIT
+
+  # Convert newline-separated selections to space-separated for pacman
+  echo "$pkg_names" | tr '\n' ' ' | xargs sudo pacman -Rns --noconfirm
+  code=$?
+
+  echo
+  if (( code == 0 )); then
+    printf '\033[32m● Done!\033[0m\n'
+  else
+    printf '\033[31m● Failed (exit %d)\033[0m\n' "$code"
+  fi
+  printf 'Press any key to close... '
+  read -rsn1 _ </dev/tty 2>/dev/null || true
+  echo
+fi

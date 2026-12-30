@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# app-grid — toggle the Omarchy-style app grid (Quickshell).
+#
+# Keybind: SUPER + ALT + SPACE (see ~/.config/hypr/hyprland.lua).
+# Config:  ~/.config/quickshell/appgrid/
+#
+# Press again while open to close it (pgrep/pkill toggle); quickshell's
+# -n flag guards against a double launch in the race window.
+set -u
+
+CONFIG_NAME="appgrid"
+PATTERN="quickshell.*${CONFIG_NAME}"
+
+if ! command -v quickshell >/dev/null 2>&1; then
+    printf 'app-grid: quickshell is not installed.\nInstall it with:\n  sudo pacman -S --needed quickshell\n' >&2
+    exit 1
+fi
+
+if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+    pkill -f "$PATTERN" 2>/dev/null || true
+    exit 0
+fi
+
+# The gtk3 platform theme makes Quickshell resolve the full system icon set
+# (breeze/Adwaita/hicolor); without it Qt only sees the bare hicolor theme
+# and generic icons render as broken placeholders. Scoped to this process.
+exec env QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-gtk3}" quickshell -n -c "$CONFIG_NAME"

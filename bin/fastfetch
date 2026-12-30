@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# fastfetch — wrapper around /usr/bin/fastfetch.
+# Single accent: #fcc603 (golden yellow). Section colors live in config.jsonc.
+# Plain fastfetch (no accent): /usr/bin/fastfetch
+set -euo pipefail
+
+exec /usr/bin/fastfetch --logo-color-1 '#fcc603' "$@"
